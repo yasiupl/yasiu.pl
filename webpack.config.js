@@ -237,6 +237,11 @@ module.exports = {
             // Runtime caching below still keeps the pages and files a visitor opens.
             exclude: [/\.map$/, /^manifest.*\.js$/, /\.html$/, /^blog\//, /\.pdf$/, /^\.well-known\//],
             runtimeCaching: [{
+                // The API routes (the comments, the views, the live cards): always from the network.
+                // A cached answer shows old data, for example no new comment, until the next load.
+                urlPattern: ({ url }) => url.pathname.startsWith('/api/') || url.hostname === 'webmention.io',
+                handler: 'NetworkOnly',
+            }, {
                 // The page: network first, cached copy only when offline.
                 urlPattern: ({ request }) => request.mode === 'navigate',
                 handler: 'NetworkFirst',

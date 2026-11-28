@@ -9,5 +9,12 @@
   "following": "https://yasiu.pl/ap/blog/following.json",
   "objects": "https://yasiu.pl/ap/blog/posts/",
   "inbox": "https://api.yasiu.pl/ap/blog/inbox",
-  "followers": "https://api.yasiu.pl/ap/blog/followers"
+  "followers": "https://api.yasiu.pl/ap/blog/followers",
+  "author": {
+    "handle": "@yasiu@0x3c.pl",
+    "actor": "https://0x3c.pl/users/yasiu",
+    "url": "https://0x3c.pl/@yasiu",
+    "inbox": "https://0x3c.pl/inbox",
+    "since": "2026-11-28T19:30:00Z"
+  }
 }

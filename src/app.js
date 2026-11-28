@@ -88,172 +88,244 @@ function getAgoString(timestampSeconds) {
   }
 }
 
-// The number of views under a blog post (see server/api/views.get.js). The number stays hidden
-// if the backend does not answer or if the post has no views yet.
-const postViews = document.querySelector(".post-views[data-views-path]");
+// The bar under a blog post (see renderMeta in build/blog.js): the comments, the boosts, the likes
+// and the views, each with an icon. The number shows next to the icon when it is more than 0
+// (a short form, for example 1,2 tys.). The full text is in aria-label and title, with a word that
+// agrees with the number (for example 1 komentarz, 2 komentarze, 5 komentarzy).
+// Writes a number into an item of a bar. "words" are the plural forms of the word.
+function setCount(item, count, lang, words) {
+  if (!item || !count) return;
+  const word = words[new Intl.PluralRules(lang).select(count)] || words.other || "";
+  item.querySelector(".post-meta-count").textContent = count.toLocaleString(lang, { notation: "compact", maximumFractionDigits: 1 });
+  item.title = (count.toLocaleString(lang) + " " + word).trim();
+  item.setAttribute("aria-label", item.title);
+  item.hidden = false;
+}
+
+const postMeta = document.querySelector(".post-meta");
+function showCount(selector, count, kind) {
+  if (!postMeta) return;
+  const words = {};
+  for (const form of ["zero", "one", "two", "few", "many", "other"]) {
+    const word = postMeta.dataset[kind + form.charAt(0).toUpperCase() + form.slice(1)];
+    if (word) words[form] = word;
+  }
+  setCount(postMeta.querySelector(selector), count, postMeta.closest("[lang]").lang, words);
+}
+
+// The bars of the post cards on /blog/ and on the home page (see cardMeta in build/blog.js).
+// The numbers of all posts come in one answer of /api/stats and of /api/views. The words are
+// in one JSON block of the page (#post-meta-words).
+const cardMetas = document.querySelectorAll(".post-card-meta[data-slug]");
+if (cardMetas.length) {
+  let words = {};
+  try { words = JSON.parse(document.getElementById("post-meta-words").textContent); } catch {}
+  const show = (meta, kind, count) => {
+    const lang = meta.closest("[lang]").lang;
+    setCount(meta.querySelector(".post-meta-" + kind), count, lang, ((words[lang] || words.en || {})[kind]) || {});
+  };
+  const get = (path) => fetch(API_BASE + path, { headers: { "Accept": "application/json" }, cache: "no-store" })
+    .then(response => response.ok ? response.json() : Promise.reject(response.status));
+  get("/api/stats").then(stats => cardMetas.forEach(meta => {
+    const s = stats[meta.dataset.slug];
+    if (s) for (const kind of ["replies", "boosts", "likes"]) show(meta, kind, s[kind]);
+  })).catch(() => {});
+  get("/api/views").then(views => cardMetas.forEach(meta => show(meta, "views", views[meta.dataset.viewsPath]))).catch(() => {});
+}
+
+// The number of views (see server/api/views.get.js).
+const postViews = postMeta && postMeta.querySelector(".post-meta-views[data-views-path]");
 if (postViews) {
-  fetch(API_BASE + "/api/views", { headers: { "Accept": "application/json" } })
+  fetch(API_BASE + "/api/views", { headers: { "Accept": "application/json" }, cache: "no-store" })
     .then(response => response.ok ? response.json() : Promise.reject(response.status))
-    .then(views => {
-      const count = views[postViews.dataset.viewsPath];
-      if (!count) return;
-      // The word agrees with the number (for example 1 wyświetlenie, 2 wyświetlenia, 5 wyświetleń).
-      const lang = postViews.closest("[lang]").lang;
-      const form = new Intl.PluralRules(lang).select(count);
-      postViews.querySelector(".post-views-count").textContent = count.toLocaleString(lang);
-      postViews.querySelector(".post-views-word").textContent = postViews.dataset[form] || postViews.dataset.other;
-      postViews.hidden = false;
-    })
+    .then(views => showCount(".post-meta-views", views[postViews.dataset.viewsPath], "views"))
     .catch(() => {});
 }
 
-// The comments under a blog post, from two sources (see "Post footer" in README.md):
-// - the fediverse: the replies, likes and boosts sent to @blog@yasiu.pl (server/api/comments.get.js).
-//   The backend makes the HTML of the replies safe.
-// - webmention.io: the webmentions of the post. These are other websites, and the fediverse through
-//   Bridgy. The script shows only the text of a webmention, never its HTML.
-// A reply that comes from both sources shows one time. With no replies, the card shows "be the first".
-// If no source answers, the card shows only how to comment.
-const postComments = document.querySelector(".post-comments[data-webmention-target]");
+// The comments under a blog post (see "Post footer" in README.md). The backend sends the two
+// sources in one answer (server/api/comments.get.js):
+// - the replies from the fediverse. The backend made their HTML safe.
+// - the replies and mentions from webmention.io. The script shows only their text, never HTML.
+//   A mention from a website without microformats has the OpenGraph data of its page ("preview").
+// With no replies, the card shows "be the first". If the backend does not answer, the card shows
+// only how to comment.
+const postComments = document.querySelector(".post-comments[data-comments-slug]");
 if (postComments) {
-  const slug = postComments.dataset.commentsSlug;
-  const target = postComments.dataset.webmentionTarget;
-  const json = (response) => response.ok ? response.json() : Promise.reject(response.status);
-  const fediverse = slug
-    ? fetch(API_BASE + "/api/comments?slug=" + encodeURIComponent(slug), { headers: { "Accept": "application/json" } }).then(json)
-    : Promise.reject("no actor");
-  // Old webmentions can have the address without the last slash.
-  const targets = [target, target.replace(/\/$/, "")].map(t => "&target[]=" + encodeURIComponent(t)).join("");
-  const webmentions = fetch("https://webmention.io/api/mentions.jf2?per-page=200" + targets).then(json);
-  Promise.allSettled([fediverse, webmentions]).then(([fedi, wm]) => {
-    if (fedi.status === "rejected" && wm.status === "rejected") return;
-    const data = fedi.status === "fulfilled" ? fedi.value : { likes: 0, boosts: 0, replies: [] };
-    const mentions = wm.status === "fulfilled" ? (wm.value.children || []) : [];
-    const lang = postComments.closest("[lang]").lang;
-    const web = (url) => (typeof url === "string" && /^https?:\/\//i.test(url) ? url : null);
-
-    // The likes and boosts: the sum of the two sources.
-    const likes = data.likes + mentions.filter(m => m["wm-property"] === "like-of").length;
-    const boosts = data.boosts + mentions.filter(m => m["wm-property"] === "repost-of").length;
-    const counted = (count, kind) => {
-      const form = new Intl.PluralRules(lang).select(count);
-      const key = kind + form.charAt(0).toUpperCase() + form.slice(1);
-      return count.toLocaleString(lang) + " " + (postComments.dataset[key] || postComments.dataset[kind + "Other"]);
-    };
-    const reactions = [likes && counted(likes, "likes"), boosts && counted(boosts, "boosts")].filter(Boolean);
-    if (reactions.length) {
-      const line = postComments.querySelector(".post-reactions");
-      line.textContent = reactions.join(" · ");
-      line.hidden = false;
-    }
-
-    // The replies from the fediverse, then the replies and mentions from webmention.io.
-    const items = data.replies.map(reply => ({ ...reply, isReply: reply.inReplyTo !== data.object }));
-    const seen = new Set(items.flatMap(item => [item.url, item.id]));
-    const MAX = 280; // The number of characters of a long webmention that the card shows.
-    for (const m of mentions) {
-      const kind = m["wm-property"];
-      const url = web(m.url);
-      if ((kind !== "in-reply-to" && kind !== "mention-of") || !url || seen.has(url)) continue;
-      seen.add(url);
-      const a = m.author || {};
-      const authorUrl = web(a.url);
-      const full = ((m.content && m.content.text) || "").replace(/\s+/g, " ").trim();
-      let text = full;
-      if (full.length > MAX) {
-        const cut = full.slice(0, MAX);
-        text = cut.slice(0, Math.max(cut.lastIndexOf(" "), MAX * 0.6)).replace(/[\s,.;:–-]+$/, "") + "…";
-      }
-      items.push({
-        url,
-        published: m.published || m["wm-received"],
-        author: { name: a.name || (authorUrl ? new URL(authorUrl).host : "?"), handle: authorUrl ? new URL(authorUrl).host : "", url: authorUrl || url, icon: web(a.photo) },
-        // A mention is often a post on another website: the card shows its title.
-        title: kind === "mention-of" ? (m.name && !full.startsWith(m.name.trim()) ? m.name : postComments.dataset.mentioned) : null,
-        text,
-        more: text !== full
-      });
-    }
-    items.sort((a, b) => new Date(a.published) - new Date(b.published));
-
-    const list = postComments.querySelector(".post-comments-list");
-    const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
-    const link = (className, href) => {
-      const element = document.createElement("a");
-      element.className = className;
-      element.href = href;
-      element.rel = "nofollow noopener ugc";
-      element.target = "_blank";
-      return element;
-    };
-    for (const reply of items) {
-      const item = document.createElement("li");
-      item.className = "post-comment" + (reply.isReply ? " is-reply" : "");
-      const author = link("post-comment-author", reply.author.url);
-      if (reply.author.icon) {
-        const icon = document.createElement("img");
-        icon.src = reply.author.icon;
-        icon.alt = "";
-        icon.width = icon.height = 32;
-        icon.loading = "lazy";
-        icon.referrerPolicy = "no-referrer";
-        author.append(icon);
-      }
-      const name = document.createElement("span");
-      name.className = "post-comment-name";
-      name.textContent = reply.author.name;
-      const handle = document.createElement("span");
-      handle.className = "post-comment-handle";
-      handle.textContent = reply.author.handle;
-      author.append(name, handle);
-      const time = link("post-comment-date", reply.url);
-      time.textContent = reply.published ? date.format(new Date(reply.published)) : reply.url;
-      const content = document.createElement("div");
-      content.className = "post-comment-content";
-      if (reply.content !== undefined) {
-        content.innerHTML = reply.content;
-      } else {
-        const paragraph = document.createElement("p");
-        if (reply.title) {
-          const title = document.createElement("strong");
-          title.textContent = reply.title;
-          paragraph.append(title, reply.text ? " " : "");
-        }
-        paragraph.append(reply.text);
-        if (reply.more) {
-          const more = link("post-comment-more", reply.url);
-          more.textContent = postComments.dataset.more + " →";
-          paragraph.append(" ", more);
-        }
-        content.append(paragraph);
-      }
-      if (reply.summary) {
-        // A content warning: the text stays closed until the reader opens it.
-        const details = document.createElement("details");
-        const summary = document.createElement("summary");
-        summary.textContent = reply.summary;
-        details.append(summary, content);
-        item.append(author, time, details);
-      } else {
-        item.append(author, time, content);
-      }
-      list.append(item);
-    }
-    list.hidden = !items.length;
-    postComments.querySelector(".post-comments-empty").hidden = items.length > 0;
-  });
+  fetch(API_BASE + "/api/comments?slug=" + encodeURIComponent(postComments.dataset.commentsSlug), { headers: { "Accept": "application/json" }, cache: "no-store" })
+    .then(response => response.ok ? response.json() : Promise.reject(response.status))
+    .then(data => showComments(data))
+    .catch(() => {});
 }
 
-// The button that copies the address of a post (for the search of a fediverse app).
-const copyLink = document.querySelector(".post-copy-link");
-if (copyLink && navigator.clipboard) {
-  copyLink.hidden = false;
-  copyLink.addEventListener("click", () => {
-    navigator.clipboard.writeText(document.querySelector(".post-copy-url").textContent).then(() => {
-      const label = copyLink.textContent;
-      copyLink.textContent = copyLink.dataset.copied;
-      setTimeout(() => { copyLink.textContent = label; }, 2000);
-    }).catch(() => {});
+function showComments(data) {
+  const lang = postComments.closest("[lang]").lang;
+  const web = (url) => (typeof url === "string" && /^https?:\/\//i.test(url) ? url : null);
+  const MAX = 280; // The number of characters of a long text that the card shows.
+  const cut = (full) => {
+    if (full.length <= MAX) return full;
+    const part = full.slice(0, MAX);
+    return part.slice(0, Math.max(part.lastIndexOf(" "), MAX * 0.6)).replace(/[\s,.;:–-]+$/, "") + "…";
+  };
+
+  const items = data.replies.map(reply => ({ ...reply, isReply: reply.inReplyTo !== data.object }))
+    .concat((data.mentions || []).map(m => ({ ...m, webmention: true })))
+    .sort((a, b) => new Date(a.published || 0) - new Date(b.published || 0));
+
+  showCount(".post-meta-replies", items.length, "replies");
+  showCount(".post-meta-likes", data.likes, "likes");
+  showCount(".post-meta-boosts", data.boosts, "boosts");
+
+  const list = postComments.querySelector(".post-comments-list");
+  const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
+  const element = (tag, className, text) => {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text) e.textContent = text;
+    return e;
+  };
+  const link = (className, href) => {
+    const a = element("a", className);
+    a.href = href;
+    a.rel = "nofollow noopener ugc";
+    a.target = "_blank";
+    return a;
+  };
+
+  for (const reply of items) {
+    const item = element("li", "post-comment" + (reply.isReply ? " is-reply" : ""));
+    const author = link("post-comment-author", web(reply.author.url) || reply.url);
+    if (web(reply.author.icon)) {
+      const icon = element("img");
+      icon.src = reply.author.icon;
+      icon.alt = "";
+      icon.width = icon.height = 32;
+      icon.loading = "lazy";
+      icon.referrerPolicy = "no-referrer";
+      author.append(icon);
+    }
+    const name = reply.author.name || "?";
+    author.append(element("span", "post-comment-name", name));
+    // A website without microformats has the same name and handle (its domain): show it one time.
+    if (reply.author.handle && reply.author.handle !== name) author.append(element("span", "post-comment-handle", reply.author.handle));
+    const time = link("post-comment-date", reply.url);
+    time.textContent = reply.published ? date.format(new Date(reply.published)) : new URL(reply.url).hostname;
+
+    const content = element("div", "post-comment-content");
+    if (!reply.webmention) {
+      content.innerHTML = reply.content;
+    } else if (reply.preview && (!reply.text || reply.kind === "mention")) {
+      // A link preview of the page that mentions the post.
+      const card = link("post-comment-card", reply.url);
+      if (web(reply.preview.image)) {
+        const image = element("img");
+        image.src = reply.preview.image;
+        image.alt = "";
+        image.loading = "lazy";
+        image.referrerPolicy = "no-referrer";
+        card.append(image);
+      }
+      const text = element("div");
+      text.append(element("strong", "", reply.preview.title));
+      if (reply.preview.description) text.append(element("p", "", cut(reply.preview.description)));
+      card.append(text);
+      content.append(element("p", "post-comment-note", postComments.dataset.mentioned), card);
+    } else {
+      const paragraph = element("p");
+      const full = reply.text || "";
+      const title = reply.kind === "mention" ? (reply.name && !full.startsWith(reply.name) ? reply.name : postComments.dataset.mentioned) : null;
+      if (title) paragraph.append(element("strong", "", title), full ? " " : "");
+      const text = cut(full);
+      paragraph.append(text);
+      if (text !== full) {
+        const more = link("post-comment-more", reply.url);
+        more.textContent = postComments.dataset.more + " →";
+        paragraph.append(" ", more);
+      }
+      content.append(paragraph);
+    }
+
+    if (reply.summary) {
+      // A content warning: the text stays closed until the reader opens it.
+      const details = element("details");
+      details.append(element("summary", "", reply.summary), content);
+      item.append(author, time, details);
+    } else {
+      item.append(author, time, content);
+    }
+    list.append(item);
+  }
+  list.hidden = !items.length;
+  postComments.querySelector(".post-comments-empty").hidden = items.length > 0;
+}
+
+// "Reply from your instance": the reader writes the address of their instance (for example
+// 0x3c.pl, or a handle like @me@0x3c.pl), and the script opens the post on that instance.
+// The page for this depends on the software of the instance (from its NodeInfo):
+// - Mastodon and most other servers: /authorize_interaction?uri=<object>
+// - Misskey and its forks: /authorize-follow?acct=<object>
+// - Pleroma and Akkoma: /ostatus_subscribe?acct=<object>
+// - GoToSocial has no such page: the script copies the address of the object, and the reader
+//   pastes it into the search of their app.
+// If the instance does not answer, the script uses the page of Mastodon. The browser keeps the
+// address of the instance for the next time.
+const replyForm = document.querySelector(".post-reply[data-object]");
+if (replyForm) {
+  const input = replyForm.elements.instance;
+  const KEY = "fediverse-instance";
+  try { input.value = localStorage.getItem(KEY) || ""; } catch {}
+  const MISSKEY = ["misskey", "sharkey", "firefish", "iceshrimp", "cherrypick", "foundkey", "catodon", "calckey", "meisskey"];
+  const PLEROMA = ["pleroma", "akkoma"];
+  // Software without a web page that opens a post from another server.
+  const NO_WEB = ["gotosocial"];
+
+  const hostOf = (value) => {
+    const text = value.trim().replace(/^[a-z]+:\/\//i, "").split(/[/?#]/)[0];
+    const host = text.slice(text.lastIndexOf("@") + 1).toLowerCase();
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/.test(host) ? host : null;
+  };
+  const software = async (host) => {
+    try {
+      const signal = AbortSignal.timeout(3000);
+      const index = await fetch("https://" + host + "/.well-known/nodeinfo", { signal }).then(r => r.json());
+      const href = (index.links || []).map(l => l.href).filter(h => typeof h === "string" && h.startsWith("https://" + host + "/")).pop();
+      return href ? String((await fetch(href, { signal }).then(r => r.json())).software.name).toLowerCase() : "";
+    } catch {
+      return "";
+    }
+  };
+
+  input.addEventListener("input", () => input.setCustomValidity(""));
+  replyForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const host = hostOf(input.value);
+    if (!host) {
+      input.setCustomValidity(input.placeholder);
+      input.reportValidity();
+      return;
+    }
+    try { localStorage.setItem(KEY, host); } catch {}
+    // Open the tab at once: a tab that a script opens later is stopped by the popup blocker.
+    const tab = window.open("", "_blank");
+    const name = await software(host);
+    if (NO_WEB.includes(name)) {
+      // This software has no page for this. Copy the address for the search of the app.
+      if (tab) tab.close();
+      const hint = replyForm.querySelector(".post-reply-hint");
+      const object = replyForm.dataset.object;
+      const done = () => { hint.textContent = replyForm.dataset.copied + " " + object; };
+      if (navigator.clipboard) navigator.clipboard.writeText(object).then(done, done); else done();
+      return;
+    }
+    const uri = encodeURIComponent(replyForm.dataset.object);
+    const url = "https://" + host + (MISSKEY.includes(name) ? "/authorize-follow?acct=" + uri
+      : PLEROMA.includes(name) ? "/ostatus_subscribe?acct=" + uri
+      : "/authorize_interaction?uri=" + uri);
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else {
+      location.href = url;
+    }
   });
 }
 

@@ -21,21 +21,19 @@ const WORDS = {
     views: { one: 'view', other: 'views' },
     comments: 'Comments',
     empty: 'No comments yet. Be the first!',
-    howTo: 'Comment from Mastodon or another fediverse app:',
-    steps: [
-      'Copy the address of this post:',
-      'Paste it into the search of your app and open the post.',
-      'Reply, like or boost. Your comment shows here in a minute.'
-    ],
+    reply: 'Write to me: from the fediverse or by email',
+    replyMail: 'Write to me by email',
+    instance: 'your instance, e.g. mastodon.social',
+    instanceLabel: 'The address of your fediverse instance',
+    open: 'Reply',
+    or: 'or',
+    mail: 'Send an email',
+    replyHint: 'A reply from the fediverse shows under the post. Only I read the emails.',
+    copied: 'Your instance cannot open the post from a link. Paste this address into the search of your app (it is copied):',
     follow: 'To get new posts, follow',
-    email: 'Or write to me:',
-    webmention: 'Did you write about this post on your own website? Send the address of your post (webmention):',
-    webmentionUrl: 'The address of your post',
-    send: 'Send',
     mentioned: 'Mentioned this post',
     more: 'Read more',
-    copy: 'Copy',
-    copied: 'Copied',
+    replies: { one: 'comment', other: 'comments' },
     likes: { one: 'like', other: 'likes' },
     boosts: { one: 'boost', other: 'boosts' },
     support: 'Support',
@@ -48,21 +46,19 @@ const WORDS = {
     views: { one: 'wyświetlenie', few: 'wyświetlenia', many: 'wyświetleń', other: 'wyświetlenia' },
     comments: 'Komentarze',
     empty: 'Nikt jeszcze nie skomentował tego wpisu. Bądź pierwszy!',
-    howTo: 'Skomentuj z Mastodona lub innej aplikacji fediwersum:',
-    steps: [
-      'Skopiuj adres tego wpisu:',
-      'Wklej go w wyszukiwarkę swojej aplikacji i otwórz wpis.',
-      'Odpowiedz, polub lub podbij. Twój komentarz pojawi się tutaj po minucie.'
-    ],
+    reply: 'Napisz do mnie: z fediwersum albo mailem',
+    replyMail: 'Napisz do mnie mailem',
+    instance: 'twoja instancja, np. 0x3c.pl',
+    instanceLabel: 'Adres twojej instancji fediwersum',
+    open: 'Odpisz',
+    or: 'albo',
+    mail: 'Napisz maila',
+    replyHint: 'Odpowiedź z fediwersum pojawi się pod wpisem. Maile czytam tylko ja.',
+    copied: 'Twoja instancja nie otwiera wpisów z linku. Wklej ten adres w wyszukiwarkę swojej aplikacji (jest już skopiowany):',
     follow: 'Nowe wpisy dostaniesz, obserwując',
-    email: 'Albo napisz do mnie:',
-    webmention: 'Napisałeś o tym wpisie na swojej stronie? Wyślij adres swojego wpisu (webmention):',
-    webmentionUrl: 'Adres twojego wpisu',
-    send: 'Wyślij',
     mentioned: 'Wspomniał(a) o tym wpisie',
     more: 'Czytaj dalej',
-    copy: 'Kopiuj',
-    copied: 'Skopiowano',
+    replies: { one: 'komentarz', few: 'komentarze', many: 'komentarzy', other: 'komentarza' },
     likes: { one: 'polubienie', few: 'polubienia', many: 'polubień', other: 'polubienia' },
     boosts: { one: 'podbicie', few: 'podbicia', many: 'podbić', other: 'podbicia' },
     support: 'Wsparcie',
@@ -73,8 +69,8 @@ const WORDS = {
 };
 // The contact links of the post footer.
 const EMAIL = 'contact@yasiu.pl';
-// webmention.io receives the webmentions of the site (see "Webmentions" in README.md).
-const WEBMENTION = 'https://webmention.io/yasiu.pl/webmention';
+// The addresses of the actor @blog@yasiu.pl (see build/activitypub.js).
+const AP = require('../server/utils/blog-actor.json');
 const PATREON = 'https://www.patreon.com/yasiupl';
 const words = (lang) => WORDS[lang] || WORDS.en;
 const CROPS = ['top', 'center', 'bottom'];
@@ -356,13 +352,30 @@ function card(p) {
                 <time class="eyebrow dt-published" datetime="${escape(p.date)}">${escape(p.displayDate)}</time>
                 <span class="card-title p-name">${escape(p.title)}</span>
                 <p class="p-summary">${escape(p.summary)}</p>
+                ${cardMeta(p)}
               </div>
             </a>
           </div>`;
 }
 
+// The bar at the bottom of a post card: the same icons and numbers as under the post (see
+// renderMeta), but not links, because the card is a link. src/app.js writes the numbers from
+// /api/stats and /api/views. An item with no number stays hidden.
+const META_KINDS = ['replies', 'boosts', 'likes', 'views'];
+function cardMeta(p) {
+  const items = META_KINDS.map((kind) => `<span class="post-meta-item post-meta-${kind}" hidden>${icon(kind)}<span class="post-meta-count"></span></span>`);
+  return `<span class="post-card-meta" data-slug="${escape(p.slug)}" data-views-path="${escape(p.url)}">${items.join('')}</span>`;
+}
+
+// The words for the numbers of the post cards, in each language, for the title of each item
+// (for example "3 komentarze"). One JSON block for all cards of the page.
+function metaWords() {
+  const list = Object.fromEntries(Object.entries(WORDS).map(([lang, w]) => [lang, Object.fromEntries(META_KINDS.map((k) => [k, w[k]]))]));
+  return `<script type="application/json" id="post-meta-words">${JSON.stringify(list).replace(/</g, '\\u003c')}</script>`;
+}
+
 function renderCards(posts) {
-  return posts.map(card).join('\n          ');
+  return posts.map(card).join('\n          ') + '\n          ' + metaWords();
 }
 
 // The small author card at the top of a post, for readers who come from a link. It is the
@@ -380,50 +393,76 @@ function authorCard(author, lang) {
           </a>`;
 }
 
-// The footer under each post: the number of views, the comments and the support on Patreon.
-// The comments come from two sources (see "Post footer" in README.md):
+// The icons of the bar under the post (Material Symbols, Apache License 2.0).
+const ICONS = {
+  replies: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12z',
+  boosts: 'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z',
+  likes: 'M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z',
+  views: 'M12 6.5c3.79 0 7.17 2.13 8.82 5.5-1.65 3.37-5.02 5.5-8.82 5.5S4.83 15.37 3.18 12C4.83 8.63 8.21 6.5 12 6.5m0-2C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 5a2.5 2.5 0 0 1 0 5 2.5 2.5 0 0 1 0-5m0-2c-2.48 0-4.5 2.02-4.5 4.5s2.02 4.5 4.5 4.5 4.5-2.02 4.5-4.5-2.02-4.5-4.5-4.5z'
+};
+const icon = (kind) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="${ICONS[kind]}"/></svg>`;
+
+// The bar under the post text, like the action bar of a post on Mastodon: the comments, the boosts
+// and the likes (links to the comment card), and the views on the right. src/app.js writes the
+// numbers into .post-meta-count, and the full text (for example "3 komentarze") into aria-label
+// and title. The words for each number are in data-<kind>-<plural form> (the forms of
+// Intl.PluralRules). The views stay hidden until a number is known.
+// Under the bar, a line in grey shows the date of the last edit and the AI note.
+function renderMeta(p, { fediverse = false } = {}) {
+  const w = words(p.lang);
+  const forms = (prefix, list) => Object.entries(list).map(([form, word]) => ` data-${prefix}-${form}="${escape(word)}"`).join('');
+  // A click on an action opens the field "reply from your instance".
+  const target = fediverse ? '#post-reply-instance' : '#comments';
+  const action = (kind) => `<a class="post-meta-item post-meta-${kind}" href="${target}" aria-label="${escape(w[kind].other)}" title="${escape(w[kind].other)}">${icon(kind)}<span class="post-meta-count"></span></a>`;
+  const notes = [
+    p.updated && `${escape(w.updated)}: <time class="dt-updated" datetime="${escape(p.updated)}">${escape(p.displayUpdated)}</time>`,
+    p.aiLabel && escape(p.aiLabel)
+  ].filter(Boolean);
+  return `<div class="post-meta"${forms('views', w.views)}${forms('replies', w.replies)}${forms('likes', w.likes)}${forms('boosts', w.boosts)}>
+            ${action('replies')}
+            ${action('boosts')}
+            ${action('likes')}
+            <span class="post-meta-item post-meta-views" data-views-path="${escape(p.url)}" hidden>${icon('views')}<span class="post-meta-count"></span></span>
+          </div>${notes.length ? `
+          <p class="post-notes">${notes.join(' · ')}</p>` : ''}`;
+}
+
+// The footer under each post: the comments and the support on Patreon.
+// The comments come from two sources (see "Post footer" in README.md). The backend gets both:
 // - the replies, likes and boosts from the fediverse, sent to the actor @blog@yasiu.pl,
 // - the webmentions from webmention.io (other websites, and the fediverse through Bridgy).
-// src/app.js fills the parts with data-views-path, data-comments-slug and data-webmention-target.
-// The card always tells how to comment; the text "be the first" shows only when a source answers
-// with no comments. Without the actor (no public key, see build/activitypub.js), the card has no
-// data-comments-slug and no steps for the fediverse.
+// src/app.js fills the card from data-comments-slug. The text "be the first" shows only when the
+// backend answers with no comments. The form "reply from your instance" opens the post on the
+// instance of the reader. Without the actor (no public key, see build/activitypub.js), the card
+// has no form.
 function renderFooter(p, { fediverse = false } = {}) {
   const w = words(p.lang);
   const subject = encodeURIComponent(p.title);
-  const target = SITE + p.url;
-  const forms = (prefix, list) => Object.entries(list).map(([form, word]) => ` data-${prefix}-${form}="${escape(word)}"`).join('');
-  const email = `<a href="mailto:${EMAIL}?subject=${subject}">${EMAIL}</a>`;
-  const slug = fediverse ? ` data-comments-slug="${escape(p.slug)}"` : '';
-  const steps = fediverse ? `<p>${escape(w.howTo)}</p>
-                <ol class="post-comments-steps">
-                  <li>${escape(w.steps[0])} <span class="post-copy"><code class="post-copy-url">${escape(target)}</code> <button class="post-copy-link" type="button" data-copied="${escape(w.copied)}" hidden>${escape(w.copy)}</button></span></li>
-                  <li>${escape(w.steps[1])}</li>
-                  <li>${escape(w.steps[2])}</li>
-                </ol>
-                <p class="post-comments-more">${escape(w.follow)} <code>@blog@yasiu.pl</code>.</p>
-                ` : '';
-  const comments = `<section class="card post-comments"${slug} data-webmention-target="${escape(target)}" data-mentioned="${escape(w.mentioned)}" data-more="${escape(w.more)}"${forms('likes', w.likes)}${forms('boosts', w.boosts)}>
+  const mail = `<a class="post-reply-mail" href="mailto:${EMAIL}?subject=${subject}" title="${EMAIL}">${escape(w.mail)}</a>`;
+  // One call to action: the field "reply from your instance" and the email button. The form opens
+  // the object of the post on the instance of the reader (see src/app.js). Without the actor,
+  // only the email button shows.
+  const reply = fediverse ? `<form class="post-reply" data-object="${escape(`${AP.objects}${p.slug}.json`)}" data-copied="${escape(w.copied)}">
+                <label class="post-reply-title" for="post-reply-instance">${escape(w.reply)}</label>
+                <div class="post-reply-row">
+                  <input id="post-reply-instance" name="instance" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="${escape(w.instance)}" aria-label="${escape(w.instanceLabel)}">
+                  <button class="post-reply-open" type="submit">${escape(w.open)}</button>
+                  <span class="post-reply-alt"><span class="post-reply-or">${escape(w.or)}</span> ${mail}</span>
+                </div>
+                <p class="post-reply-hint">${escape(w.replyHint)} ${escape(w.follow)} <code>@blog@yasiu.pl</code>.</p>
+              </form>` : `<div class="post-reply">
+                <p class="post-reply-title">${escape(w.replyMail)}</p>
+                <div class="post-reply-row">${mail}</div>
+              </div>`;
+  const comments = `<section class="card post-comments" id="comments" data-comments-slug="${escape(p.slug)}" data-mentioned="${escape(w.mentioned)}" data-more="${escape(w.more)}">
             <div class="card-content">
               <h2 class="eyebrow">${escape(w.comments)}</h2>
-              <p class="post-reactions" hidden></p>
               <ol class="post-comments-list" hidden></ol>
               <p class="post-comments-empty" hidden>${escape(w.empty)}</p>
-              <div class="post-comments-how">
-                ${steps}<form class="post-webmention" action="${WEBMENTION}" method="post">
-                  <label for="post-webmention-source">${escape(w.webmention)}</label>
-                  <div class="post-webmention-row">
-                    <input id="post-webmention-source" type="url" name="source" required placeholder="https://…" aria-label="${escape(w.webmentionUrl)}">
-                    <input type="hidden" name="target" value="${escape(target)}">
-                    <button class="post-webmention-send" type="submit">${escape(w.send)}</button>
-                  </div>
-                </form>
-                <p>${escape(w.email)} ${email}</p>
-              </div>
+              ${reply}
             </div>
           </section>`;
   return `<aside class="post-footer" lang="${escape(p.lang)}">
-          <p class="post-views" data-views-path="${escape(p.url)}"${Object.entries(w.views).map(([form, word]) => ` data-${form}="${escape(word)}"`).join('')} hidden><span class="post-views-count"></span> <span class="post-views-word"></span></p>
           ${comments}
           <section class="card post-footer-card">
             <div class="card-content">
@@ -457,8 +496,8 @@ function renderPost(p, newer, older, author, { fediverse = false } = {}) {
             <div class="card-content e-content">
 ${p.html}
             </div>
-          </div>${p.updated || p.aiLabel ? `
-          <p class="post-notes">${p.updated ? `${escape(words(p.lang).updated)}: <time class="dt-updated" datetime="${escape(p.updated)}">${escape(p.displayUpdated)}</time>.` : ''}${p.updated && p.aiLabel ? ' ' : ''}${p.aiLabel ? `${escape(p.aiLabel)}.` : ''}</p>` : ''}
+          </div>
+          ${renderMeta(p, { fediverse })}
         </article>
         ${renderFooter(p, { fediverse })}
         <nav class="post-nav" aria-label="More posts">

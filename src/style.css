@@ -300,8 +300,13 @@ header.hero { background-color: var(--header-band); }
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 16px; }
 .section-heading h2 { margin: 0; font-size: 2rem; font-weight: 300; color: var(--ink-strong); }
 .section-subtitle { margin: -8px 0 16px; max-width: 70ch; color: var(--ink-muted); }
-.post-card { height: 100%; }
-.post-card .card-content { display: flex; flex-direction: column; gap: 4px; }
+.post-card { display: flex; flex-direction: column; height: 100%; }
+.post-card .card-content { display: flex; flex: 1; flex-direction: column; gap: 4px; }
+/* The bar at the bottom of a post card (src/app.js): icons and numbers, the views on the right */
+.post-card-meta { display: flex; align-items: center; gap: 16px; margin-top: auto; padding-top: 12px; }
+.post-card-meta:not(:has(> :not([hidden]))) { display: none; }
+.post-card-meta .post-meta-item { min-width: 0; padding: 0; gap: 4px; font-size: 0.85rem; }
+.post-card-meta .post-meta-item svg { width: 16px; height: 16px; }
 .post-card .card-title { margin: 0; font-size: 20px; line-height: 28px; }
 .post-card p { margin: 4px 0 0; color: var(--ink-muted); }
 .post-body .post-video { position: relative; aspect-ratio: 16 / 9; background: #000; }
@@ -328,7 +333,15 @@ header.hero { background-color: var(--header-band); }
 .post-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; margin: 8px 0 24px; }
 .post-header time { flex-basis: 100%; color: var(--text-orange); }
 /* Under the post card: the date of the last edit and the AI note, in grey */
-.post-notes { margin: 12px 0 0; font-size: 0.9rem; color: var(--ink-muted); }
+.post-meta { display: flex; align-items: center; gap: 4px; margin: 12px 0 0; padding: 4px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.post-meta-item { display: inline-flex; align-items: center; gap: 6px; min-width: 64px; padding: 6px 10px; border-radius: 999px; color: var(--ink-muted) !important; font-size: 0.9rem; font-variant-numeric: tabular-nums; line-height: 1; transition: color 0.15s, background-color 0.15s; }
+.post-meta-item svg { flex: none; fill: currentColor; }
+.post-meta-item[hidden] { display: none; }
+.post-meta-views { margin-left: auto; min-width: 0; }
+a.post-meta-replies:hover { color: var(--text-orange) !important; background: color-mix(in srgb, var(--text-orange) 12%, transparent); }
+a.post-meta-boosts:hover { color: #2fa36b !important; background: color-mix(in srgb, #2fa36b 12%, transparent); }
+a.post-meta-likes:hover { color: #e0a100 !important; background: color-mix(in srgb, #e0a100 12%, transparent); }
+.post-notes { margin: 8px 0 0; font-size: 0.85rem; color: var(--ink-muted); }
 .post-header h1 { margin: 0; font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 300; line-height: 1.2; color: var(--ink-strong); overflow-wrap: anywhere; }
 .post-body .card-content { padding: clamp(16px, 4vw, 32px); font-size: 1.1rem; line-height: 1.65; overflow-wrap: break-word; }
 .post-body .card-content p, .post-body .card-content ul, .post-body .card-content ol { margin: 0 0 1em; }
@@ -346,7 +359,6 @@ header.hero { background-color: var(--header-band); }
 .post-body a:hover { text-decoration: underline; }
 /* The author card at the top of a post. Under the post: views, comments and Patreon */
 .post-footer { display: flex; flex-direction: column; gap: 16px; margin: 32px 0 0; }
-.post-views { margin: 0; font-size: 0.9rem; color: var(--ink-muted); }
 .post-footer-card { height: 100%; }
 .post-footer-card .card-content { display: flex; flex-direction: column; gap: 8px; height: 100%; }
 .post-footer-card h2 { margin: 0; font-size: 0.85rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -354,27 +366,27 @@ header.hero { background-color: var(--header-band); }
 .post-footer-card .post-footer-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: auto; padding-top: 8px; overflow-wrap: anywhere; }
 .post-footer-button { display: inline-block; padding: 8px 20px; border-radius: 999px; background: #ff4f00; color: #fff !important; font-weight: 500; }
 .post-footer-button:hover { background: #e04500; }
-.post-copy { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 100%; }
-.post-copy-url { overflow-wrap: anywhere; user-select: all; font-size: 0.85rem; }
-.post-copy-link { padding: 2px 12px; border: 1px solid var(--text-orange); border-radius: 999px; background: none; color: var(--text-orange); font: inherit; font-size: 0.85rem; cursor: pointer; }
-.post-copy-link:hover, .post-webmention-send:hover { background: var(--text-orange); color: var(--md-sys-color-surface); }
-.post-webmention { display: flex; flex-direction: column; gap: 8px; margin: 0; }
-.post-webmention-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.post-webmention-row input[type="url"] { flex: 1 1 16rem; min-width: 0; height: auto; margin: 0; padding: 4px 0; font: inherit; color: inherit; }
-.post-webmention-send { padding: 2px 12px; border: 1px solid var(--text-orange); border-radius: 999px; background: none; color: var(--text-orange); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.post-reply { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.post-reply-title { margin: 0; font-size: 1.05rem; font-weight: 500; color: var(--ink-strong); }
+.post-reply-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.post-reply-row input { flex: 1 1 12rem; min-width: 0; height: auto; margin: 0; padding: 4px 0; font: inherit; color: inherit; }
+.post-reply-open, .post-reply-mail { display: inline-block; padding: 6px 20px; border-radius: 999px; font: inherit; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.post-reply-open { border: 1px solid #ff4f00; background: #ff4f00; color: #fff; }
+.post-reply-open:hover { border-color: #e04500; background: #e04500; }
+.post-reply-mail { border: 1px solid var(--text-orange); color: var(--text-orange) !important; }
+.post-reply-mail:hover { background: color-mix(in srgb, var(--text-orange) 12%, transparent); }
+.post-reply-alt { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.post-reply-or { color: var(--ink-muted); font-size: 0.9rem; }
+.post-reply-hint { font-size: 0.85rem; color: var(--ink-muted); }
 .post-comment-more { white-space: nowrap; }
 
 /* Replies and reactions from the fediverse (src/app.js). */
 .post-comments h2 { margin: 0; font-size: 0.85rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; }
-.post-reactions { color: var(--ink-muted); }
 .post-comments .card-content { display: flex; flex-direction: column; gap: 12px; }
 .post-comments p { margin: 0; }
 .post-comments-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
 .post-comments-empty { font-size: 1.1rem; font-weight: 500; }
-.post-comments-how { display: flex; flex-direction: column; gap: 8px; color: var(--ink-muted); }
-.post-comments-list:not([hidden]) ~ .post-comments-how { padding-top: 12px; border-top: 1px solid var(--hairline); }
-.post-comments-steps { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 4px; }
-.post-comments-steps li { list-style: decimal; }
+.post-comments-list:not([hidden]) ~ .post-reply, .post-comments-empty:not([hidden]) ~ .post-reply { padding-top: 12px; border-top: 1px solid var(--hairline); }
 .post-comment { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; overflow-wrap: anywhere; }
 .post-comment.is-reply { margin-left: 24px; padding-left: 12px; border-left: 2px solid var(--md-sys-color-outline-variant); }
 .post-comment-author { display: flex; align-items: center; gap: 8px; min-width: 0; color: inherit !important; }
@@ -385,6 +397,12 @@ header.hero { background-color: var(--header-band); }
 .post-comment-content p { margin: 0 0 8px; }
 .post-comment-content .invisible { display: none; }
 .post-comment-content .ellipsis::after { content: "…"; }
+.post-comment-note { color: var(--ink-muted); font-size: 0.9rem; }
+.post-comment-card { display: flex; gap: 12px; align-items: flex-start; padding: 8px; border: 1px solid var(--hairline); border-radius: 8px; color: inherit !important; }
+.post-comment-card:hover strong { text-decoration: underline; }
+.post-comment-card img { flex: none; width: 8rem; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 4px; }
+.post-comment-card p { margin: 4px 0 0; color: var(--ink-muted); font-size: 0.9rem; }
+@media (max-width: 600px) { .post-comment-card { flex-direction: column; } .post-comment-card img { width: 100%; } }
 .author-card { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin: 0 0 16px; }
 .author-card img { flex: none; width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
 .author-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }

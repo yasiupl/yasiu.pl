@@ -4,7 +4,9 @@
 //
 // The first run only records the posts that exist: the archive does not go to the followers.
 // The outbox is a static file of the site (build/activitypub.js).
-const audience = { to: [AS_PUBLIC], cc: [BLOG.followers] };
+// The posts mention the personal account of the author (BLOG.author, see build/activitypub.js).
+// Its server gets each activity also when the account does not follow the blog.
+const audience = { to: [AS_PUBLIC], cc: [BLOG.followers, ...(BLOG.author ? [BLOG.author.actor] : [])] };
 
 export default defineTask({
   meta: { name: 'blog:sync', description: 'Send new and changed posts of @blog@yasiu.pl to the followers' },
@@ -26,7 +28,7 @@ export default defineTask({
       return { result: `recorded ${objects.length} existing posts` };
     }
 
-    const inboxes = followerInboxes();
+    const inboxes = [...followerInboxes(), ...(BLOG.author ? [BLOG.author.inbox] : [])];
     const changes = { created: 0, updated: 0, deleted: 0 };
     for (const o of objects) {
       if (!known.has(o.id)) {
