@@ -356,7 +356,8 @@ Mastodon keeps only simple HTML (paragraphs, links, emphasis, lists, quotes and 
 - The title is the first paragraph, in bold. The headings are bold paragraphs.
 - The images are attachments, not part of the text: the header image first, then the images of the text. Mastodon shows at most four.
 - A YouTube player is a link to the video.
-- The last paragraph is the link to the post page, with all images.
+- A paragraph after the text is the link to the post page, with all images.
+- The last paragraph mentions the personal account of the author ("Autor: @yasiu"). See "Notifications for the author".
 | Inbox | `https://api.yasiu.pl/ap/blog/inbox` | [`server/routes/ap/blog/inbox.post.js`](server/routes/ap/blog/inbox.post.js) |
 | Followers: the number only | `https://api.yasiu.pl/ap/blog/followers` | `server/routes/ap/blog/followers.get.js` |
 
@@ -381,6 +382,30 @@ Two tasks run on the backend (the scheduled tasks in `nitro.config.mjs`):
 
 Thus, a new post reaches the followers some minutes after the deployment of the site.
 To send a changed post again, set `updated` in its front matter. A time on the day of publication is enough: the post page does not show it, but the fediverse gets the change.
+
+### Notifications for the author
+
+The author reads the notifications on a personal account, not on `@blog@yasiu.pl`. The field `author` of [`server/utils/blog-actor.json`](server/utils/blog-actor.json) sets this account:
+
+| Field | Value |
+| --- | --- |
+| `handle` | The handle of the account, for example `@name@example.social`. |
+| `actor` | The address of the actor of the account. |
+| `url` | The address of the profile page. |
+| `inbox` | The shared inbox of the server of the account. |
+| `since` | The date and time when the posts got the mention of this account. |
+
+Each post mentions the account: a `Mention` in `tag`, the actor in `cc`, and the last paragraph of the text. `blog:sync` also sends each post to the inbox of the account.
+A fediverse app adds all mentioned accounts of a post to a reply. Thus each reply to a post also mentions the account of the author, and the author gets a notification on that account. The author can reply from that account in the same thread. The reply shows under the post.
+Likes and boosts do not make notifications on the account of the author.
+
+The posts from before `since` get `since` as their `updated` date in the fediverse. Thus `blog:sync` sends them again (`Update`), and the servers get the mention. Fediverse apps show these posts as edited.
+
+To change the account (for example after a move of the account to another server):
+
+1. Change the fields `handle`, `actor`, `url` and `inbox`.
+2. Set `since` to the time of the change. Then the backend sends all posts again with the new mention.
+3. Deploy the site and the backend (see "Hosting"). Deploy the backend first, or in the five minutes after the site.
 
 ### The key of the actor
 

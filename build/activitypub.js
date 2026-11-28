@@ -56,8 +56,32 @@ function noteContent(p) {
     `<p><strong>${escape(p.title)}</strong></p>`,
     p.video ? youtubeLink(p.video.id, escape(p.title)) : '',
     html,
-    `<p><a href="${url}">${url}</a></p>`
+    `<p><a href="${url}">${url}</a></p>`,
+    authorLine(p)
   ].filter(Boolean).join('\n');
+}
+
+// The personal account of the author (AP.author). Each post mentions it: a fediverse app then
+// adds the account to each reply, and the author gets the replies as notifications on that
+// account. To change the account (for example after a move), change AP.author and "since".
+const AUTHOR_WORD = { en: 'Author:', pl: 'Autor:' };
+function authorLine(p) {
+  const a = AP.author;
+  if (!a) return '';
+  const name = a.handle.split('@')[1];
+  return `<p>${AUTHOR_WORD[p.lang] || AUTHOR_WORD.en} <span class="h-card"><a href="${a.url}" class="u-url mention">@<span>${escape(name)}</span></a></span></p>`;
+}
+const mention = () => (AP.author ? [{ type: 'Mention', href: AP.author.actor, name: AP.author.handle }] : []);
+const audience = () => ({ to: [PUBLIC], cc: [AP.followers, ...(AP.author ? [AP.author.actor] : [])] });
+
+// The date of the last change of the object. The mention of the author came on AP.author.since:
+// the posts from before that date have it as their last change. Thus the backend sends them
+// again (Update, see server/tasks/blog/sync.js), and the fediverse servers get the mention.
+function objectUpdated(p) {
+  const since = AP.author && AP.author.since;
+  const modified = p.modified ? iso(p.modified) : null;
+  if (!since || new Date(p.date) >= new Date(since)) return modified;
+  return modified && modified > iso(since) ? modified : iso(since);
 }
 
 function attachments(p) {
@@ -71,6 +95,7 @@ function attachments(p) {
 function postObject(p) {
   const content = noteContent(p);
   const files = attachments(p);
+  const updated = objectUpdated(p);
   return {
     id: objectId(p),
     type: 'Note',
@@ -79,9 +104,9 @@ function postObject(p) {
     contentMap: { [p.lang]: content },
     url: AP.site + p.url,
     published: iso(p.date),
-    ...(p.modified && { updated: iso(p.modified) }),
-    to: [PUBLIC],
-    cc: [AP.followers],
+    ...(updated && { updated }),
+    ...audience(),
+    tag: mention(),
     sensitive: false,
     ...(files.length && { attachment: files })
   };
@@ -92,8 +117,7 @@ const createActivity = (p) => ({
   type: 'Create',
   actor: AP.actor,
   published: iso(p.date),
-  to: [PUBLIC],
-  cc: [AP.followers],
+  ...audience(),
   object: postObject(p)
 });
 
