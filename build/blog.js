@@ -372,24 +372,38 @@ function authorCard(author, lang) {
           </a>`;
 }
 
-// The bar under the post text, in one line: the views, the comments, the likes, the boosts, the
-// date of the last edit and the AI note. src/app.js writes the numbers into the items and shows
-// them; an item without a number stays hidden. The words for each number are in
-// data-<kind>-<plural form> (the forms of Intl.PluralRules).
-function renderMeta(p) {
+// The icons of the bar under the post (Material Symbols, Apache License 2.0).
+const ICONS = {
+  replies: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12z',
+  boosts: 'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z',
+  likes: 'M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z',
+  views: 'M12 6.5c3.79 0 7.17 2.13 8.82 5.5-1.65 3.37-5.02 5.5-8.82 5.5S4.83 15.37 3.18 12C4.83 8.63 8.21 6.5 12 6.5m0-2C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 5a2.5 2.5 0 0 1 0 5 2.5 2.5 0 0 1 0-5m0-2c-2.48 0-4.5 2.02-4.5 4.5s2.02 4.5 4.5 4.5 4.5-2.02 4.5-4.5-2.02-4.5-4.5-4.5z'
+};
+const icon = (kind) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="${ICONS[kind]}"/></svg>`;
+
+// The bar under the post text, like the action bar of a post on Mastodon: the comments, the boosts
+// and the likes (links to the comment card), and the views on the right. src/app.js writes the
+// numbers into .post-meta-count, and the full text (for example "3 komentarze") into aria-label
+// and title. The words for each number are in data-<kind>-<plural form> (the forms of
+// Intl.PluralRules). The views stay hidden until a number is known.
+// Under the bar, a line in grey shows the date of the last edit and the AI note.
+function renderMeta(p, { fediverse = false } = {}) {
   const w = words(p.lang);
   const forms = (prefix, list) => Object.entries(list).map(([form, word]) => ` data-${prefix}-${form}="${escape(word)}"`).join('');
-  const items = [
-    `<span class="post-meta-item post-meta-views" data-views-path="${escape(p.url)}" hidden></span>`,
-    '<a class="post-meta-item post-meta-replies" href="#comments" hidden></a>',
-    '<span class="post-meta-item post-meta-likes" hidden></span>',
-    '<span class="post-meta-item post-meta-boosts" hidden></span>'
-  ];
-  if (p.updated) items.push(`<span class="post-meta-item">${escape(w.updated)}: <time class="dt-updated" datetime="${escape(p.updated)}">${escape(p.displayUpdated)}</time></span>`);
-  if (p.aiLabel) items.push(`<span class="post-meta-item">${escape(p.aiLabel)}</span>`);
-  return `<p class="post-meta"${forms('views', w.views)}${forms('replies', w.replies)}${forms('likes', w.likes)}${forms('boosts', w.boosts)}>
-            ${items.join('\n            ')}
-          </p>`;
+  // A click on an action opens the field "reply from your instance".
+  const target = fediverse ? '#post-reply-instance' : '#comments';
+  const action = (kind) => `<a class="post-meta-item post-meta-${kind}" href="${target}" aria-label="${escape(w[kind].other)}" title="${escape(w[kind].other)}">${icon(kind)}<span class="post-meta-count"></span></a>`;
+  const notes = [
+    p.updated && `${escape(w.updated)}: <time class="dt-updated" datetime="${escape(p.updated)}">${escape(p.displayUpdated)}</time>`,
+    p.aiLabel && escape(p.aiLabel)
+  ].filter(Boolean);
+  return `<div class="post-meta"${forms('views', w.views)}${forms('replies', w.replies)}${forms('likes', w.likes)}${forms('boosts', w.boosts)}>
+            ${action('replies')}
+            ${action('boosts')}
+            ${action('likes')}
+            <span class="post-meta-item post-meta-views" data-views-path="${escape(p.url)}" hidden>${icon('views')}<span class="post-meta-count"></span></span>
+          </div>${notes.length ? `
+          <p class="post-notes">${notes.join(' · ')}</p>` : ''}`;
 }
 
 // The footer under each post: the comments and the support on Patreon.
@@ -458,7 +472,7 @@ function renderPost(p, newer, older, author, { fediverse = false } = {}) {
 ${p.html}
             </div>
           </div>
-          ${renderMeta(p)}
+          ${renderMeta(p, { fediverse })}
         </article>
         ${renderFooter(p, { fediverse })}
         <nav class="post-nav" aria-label="More posts">

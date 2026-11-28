@@ -225,8 +225,11 @@ image: header.jpg
 
 Above the post text, the page shows the author card: the photo, the name, the tagline (in the language of the post) and the current job, with a link to the home page. It is for readers who come to a post from a link. The data comes from `src/cv.md` and `src/timeline.md`, like the profile card (`authorData` in `build/profile.js`).
 
-Under the post text, the page shows a bar with the data of the post, in one line (`renderMeta` in `build/blog.js`): the number of views, comments, likes and boosts, the date of the last edit (`updated`) and the AI note (`ai`).
-`src/app.js` writes the numbers. An item without a number, or with 0, stays hidden. The word agrees with the number (the forms of `Intl.PluralRules`, in the `data-` attributes of `.post-meta`).
+Under the post text, the page shows a bar like the action bar of a post on Mastodon (`renderMeta` in `build/blog.js`): an icon and a number for the comments, the boosts and the likes, and the views on the right.
+The comments, the boosts and the likes are links to the field "Reply from your instance" (see below).
+`src/app.js` writes the numbers next to the icons. A number of 0 does not show. The views show only when the number is known. The full text with the word (for example "3 komentarze") is in `title` and `aria-label`. The word agrees with the number (the forms of `Intl.PluralRules`, in the `data-` attributes of `.post-meta`).
+Under the bar, a line in grey shows the date of the last edit (`updated`) and the AI note (`ai`).
+The icons are paths from Material Symbols (`ICONS` in `build/blog.js`).
 
 - The views come from the backend (`/api/views`, see "API routes").
 - The comments, likes and boosts come from the backend (`/api/comments`). The number of likes and the number of boosts are the sums of the two sources of comments.

@@ -328,11 +328,15 @@ header.hero { background-color: var(--header-band); }
 .post-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; margin: 8px 0 24px; }
 .post-header time { flex-basis: 100%; color: var(--text-orange); }
 /* Under the post card: the date of the last edit and the AI note, in grey */
-.post-meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 12px 0 0; font-size: 0.9rem; color: var(--ink-muted); }
-.post-meta:not(:has(> :not([hidden]))) { display: none; }
-.post-meta-item:not([hidden]) ~ .post-meta-item:not([hidden])::before { content: "·"; margin: 0 8px; color: var(--ink-muted); }
-a.post-meta-item { color: var(--ink-muted); }
-a.post-meta-item:hover { color: var(--text-orange); }
+.post-meta { display: flex; align-items: center; gap: 4px; margin: 12px 0 0; padding: 4px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.post-meta-item { display: inline-flex; align-items: center; gap: 6px; min-width: 64px; padding: 6px 10px; border-radius: 999px; color: var(--ink-muted) !important; font-size: 0.9rem; font-variant-numeric: tabular-nums; line-height: 1; transition: color 0.15s, background-color 0.15s; }
+.post-meta-item svg { flex: none; fill: currentColor; }
+.post-meta-item[hidden] { display: none; }
+.post-meta-views { margin-left: auto; min-width: 0; }
+a.post-meta-replies:hover { color: var(--text-orange) !important; background: color-mix(in srgb, var(--text-orange) 12%, transparent); }
+a.post-meta-boosts:hover { color: #2fa36b !important; background: color-mix(in srgb, #2fa36b 12%, transparent); }
+a.post-meta-likes:hover { color: #e0a100 !important; background: color-mix(in srgb, #e0a100 12%, transparent); }
+.post-notes { margin: 8px 0 0; font-size: 0.85rem; color: var(--ink-muted); }
 .post-header h1 { margin: 0; font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 300; line-height: 1.2; color: var(--ink-strong); overflow-wrap: anywhere; }
 .post-body .card-content { padding: clamp(16px, 4vw, 32px); font-size: 1.1rem; line-height: 1.65; overflow-wrap: break-word; }
 .post-body .card-content p, .post-body .card-content ul, .post-body .card-content ol { margin: 0 0 1em; }

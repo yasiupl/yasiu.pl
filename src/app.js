@@ -88,9 +88,10 @@ function getAgoString(timestampSeconds) {
   }
 }
 
-// The bar under a blog post (see renderMeta in build/blog.js): the views, the comments, the likes
-// and the boosts. Each item shows only when its number is more than 0. The word agrees with the
-// number (for example 1 komentarz, 2 komentarze, 5 komentarzy).
+// The bar under a blog post (see renderMeta in build/blog.js): the comments, the boosts, the likes
+// and the views, each with an icon. The number shows next to the icon when it is more than 0
+// (a short form, for example 1,2 tys.). The full text is in aria-label and title, with a word that
+// agrees with the number (for example 1 komentarz, 2 komentarze, 5 komentarzy).
 const postMeta = document.querySelector(".post-meta");
 function showCount(selector, count, kind) {
   const item = postMeta && postMeta.querySelector(selector);
@@ -98,7 +99,9 @@ function showCount(selector, count, kind) {
   const lang = postMeta.closest("[lang]").lang;
   const form = new Intl.PluralRules(lang).select(count);
   const word = postMeta.dataset[kind + form.charAt(0).toUpperCase() + form.slice(1)] || postMeta.dataset[kind + "Other"];
-  item.textContent = count.toLocaleString(lang) + " " + word;
+  item.querySelector(".post-meta-count").textContent = count.toLocaleString(lang, { notation: "compact", maximumFractionDigits: 1 });
+  item.title = count.toLocaleString(lang) + " " + word;
+  item.setAttribute("aria-label", item.title);
   item.hidden = false;
 }
 
