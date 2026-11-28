@@ -362,12 +362,16 @@ a.post-meta-likes:hover { color: #e0a100 !important; background: color-mix(in sr
 .post-footer-button { display: inline-block; padding: 8px 20px; border-radius: 999px; background: #ff4f00; color: #fff !important; font-weight: 500; }
 .post-footer-button:hover { background: #e04500; }
 .post-reply { display: flex; flex-direction: column; gap: 8px; margin: 0; }
-.post-reply label { font-weight: 500; }
+.post-reply-title { margin: 0; font-size: 1.05rem; font-weight: 500; color: var(--ink-strong); }
 .post-reply-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.post-reply-row input[type="text"] { flex: 1 1 12rem; min-width: 0; height: auto; margin: 0; padding: 4px 0; font: inherit; color: inherit; }
-.post-reply-open { padding: 6px 20px; border: 0; border-radius: 999px; background: #ff4f00; color: #fff; font: inherit; font-weight: 500; cursor: pointer; }
-.post-reply-open:hover { background: #e04500; }
-.post-reply-hint, .post-comments-other { font-size: 0.85rem; color: var(--ink-muted); }
+.post-reply-row input { flex: 1 1 12rem; min-width: 0; height: auto; margin: 0; padding: 4px 0; font: inherit; color: inherit; }
+.post-reply-open, .post-reply-mail { display: inline-block; padding: 6px 20px; border-radius: 999px; font: inherit; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.post-reply-open { border: 1px solid #ff4f00; background: #ff4f00; color: #fff; }
+.post-reply-open:hover { border-color: #e04500; background: #e04500; }
+.post-reply-mail { border: 1px solid var(--text-orange); color: var(--text-orange) !important; }
+.post-reply-mail:hover { background: color-mix(in srgb, var(--text-orange) 12%, transparent); }
+.post-reply-or { color: var(--ink-muted); font-size: 0.9rem; }
+.post-reply-hint { font-size: 0.85rem; color: var(--ink-muted); }
 .post-comment-more { white-space: nowrap; }
 
 /* Replies and reactions from the fediverse (src/app.js). */

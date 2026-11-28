@@ -21,14 +21,16 @@ const WORDS = {
     views: { one: 'view', other: 'views' },
     comments: 'Comments',
     empty: 'No comments yet. Be the first!',
-    reply: 'Reply from your instance',
-    instance: 'e.g. mastodon.social',
+    reply: 'Write to me: from the fediverse or by email',
+    replyMail: 'Write to me by email',
+    instance: 'your instance, e.g. mastodon.social',
     instanceLabel: 'The address of your fediverse instance',
     open: 'Reply',
-    replyHint: 'Your instance opens this post. Reply, like or boost: your comment shows here.',
+    or: 'or',
+    mail: 'Send an email',
+    replyHint: 'A reply from the fediverse shows under the post. Only I read the emails.',
     copied: 'Your instance cannot open the post from a link. Paste this address into the search of your app (it is copied):',
     follow: 'To get new posts, follow',
-    email: 'Or write to me:',
     mentioned: 'Mentioned this post',
     more: 'Read more',
     replies: { one: 'comment', other: 'comments' },
@@ -44,14 +46,16 @@ const WORDS = {
     views: { one: 'wyświetlenie', few: 'wyświetlenia', many: 'wyświetleń', other: 'wyświetlenia' },
     comments: 'Komentarze',
     empty: 'Nikt jeszcze nie skomentował tego wpisu. Bądź pierwszy!',
-    reply: 'Odpisz na swojej instancji',
-    instance: 'np. 0x3c.pl',
+    reply: 'Napisz do mnie: z fediwersum albo mailem',
+    replyMail: 'Napisz do mnie mailem',
+    instance: 'twoja instancja, np. 0x3c.pl',
     instanceLabel: 'Adres twojej instancji fediwersum',
     open: 'Odpisz',
-    replyHint: 'Twoja instancja otworzy ten wpis. Odpowiedz, polub lub podbij: komentarz pojawi się tutaj.',
+    or: 'albo',
+    mail: 'Napisz maila',
+    replyHint: 'Odpowiedź z fediwersum pojawi się pod wpisem. Maile czytam tylko ja.',
     copied: 'Twoja instancja nie otwiera wpisów z linku. Wklej ten adres w wyszukiwarkę swojej aplikacji (jest już skopiowany):',
     follow: 'Nowe wpisy dostaniesz, obserwując',
-    email: 'Albo napisz do mnie:',
     mentioned: 'Wspomniał(a) o tym wpisie',
     more: 'Czytaj dalej',
     replies: { one: 'komentarz', few: 'komentarze', many: 'komentarzy', other: 'komentarza' },
@@ -417,24 +421,29 @@ function renderMeta(p, { fediverse = false } = {}) {
 function renderFooter(p, { fediverse = false } = {}) {
   const w = words(p.lang);
   const subject = encodeURIComponent(p.title);
-  const email = `<a href="mailto:${EMAIL}?subject=${subject}">${EMAIL}</a>`;
-  // The form opens the object of the post on the instance of the reader (see src/app.js).
+  const mail = `<a class="post-reply-mail" href="mailto:${EMAIL}?subject=${subject}" title="${EMAIL}">${escape(w.mail)}</a>`;
+  // One call to action: the field "reply from your instance" and the email button. The form opens
+  // the object of the post on the instance of the reader (see src/app.js). Without the actor,
+  // only the email button shows.
   const reply = fediverse ? `<form class="post-reply" data-object="${escape(`${AP.objects}${p.slug}.json`)}" data-copied="${escape(w.copied)}">
-                <label for="post-reply-instance">${escape(w.reply)}</label>
+                <label class="post-reply-title" for="post-reply-instance">${escape(w.reply)}</label>
                 <div class="post-reply-row">
                   <input id="post-reply-instance" name="instance" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="${escape(w.instance)}" aria-label="${escape(w.instanceLabel)}">
                   <button class="post-reply-open" type="submit">${escape(w.open)}</button>
+                  <span class="post-reply-or">${escape(w.or)}</span>
+                  ${mail}
                 </div>
-                <p class="post-reply-hint">${escape(w.replyHint)}</p>
-              </form>
-              ` : '';
-  const follow = fediverse ? `${escape(w.follow)} <code>@blog@yasiu.pl</code>. ` : '';
+                <p class="post-reply-hint">${escape(w.replyHint)} ${escape(w.follow)} <code>@blog@yasiu.pl</code>.</p>
+              </form>` : `<div class="post-reply">
+                <p class="post-reply-title">${escape(w.replyMail)}</p>
+                <div class="post-reply-row">${mail}</div>
+              </div>`;
   const comments = `<section class="card post-comments" id="comments" data-comments-slug="${escape(p.slug)}" data-mentioned="${escape(w.mentioned)}" data-more="${escape(w.more)}">
             <div class="card-content">
               <h2 class="eyebrow">${escape(w.comments)}</h2>
               <ol class="post-comments-list" hidden></ol>
               <p class="post-comments-empty" hidden>${escape(w.empty)}</p>
-              ${reply}<p class="post-comments-other">${follow}${escape(w.email)} ${email}</p>
+              ${reply}
             </div>
           </section>`;
   return `<aside class="post-footer" lang="${escape(p.lang)}">
