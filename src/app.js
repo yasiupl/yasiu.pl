@@ -233,6 +233,8 @@ function showComments(data) {
 // - Mastodon and most other servers: /authorize_interaction?uri=<object>
 // - Misskey and its forks: /authorize-follow?acct=<object>
 // - Pleroma and Akkoma: /ostatus_subscribe?acct=<object>
+// - GoToSocial has no such page: the script copies the address of the object, and the reader
+//   pastes it into the search of their app.
 // If the instance does not answer, the script uses the page of Mastodon. The browser keeps the
 // address of the instance for the next time.
 const replyForm = document.querySelector(".post-reply[data-object]");
@@ -242,6 +244,8 @@ if (replyForm) {
   try { input.value = localStorage.getItem(KEY) || ""; } catch {}
   const MISSKEY = ["misskey", "sharkey", "firefish", "iceshrimp", "cherrypick", "foundkey", "catodon", "calckey", "meisskey"];
   const PLEROMA = ["pleroma", "akkoma"];
+  // Software without a web page that opens a post from another server.
+  const NO_WEB = ["gotosocial"];
 
   const hostOf = (value) => {
     const text = value.trim().replace(/^[a-z]+:\/\//i, "").split(/[/?#]/)[0];
@@ -272,6 +276,15 @@ if (replyForm) {
     // Open the tab at once: a tab that a script opens later is stopped by the popup blocker.
     const tab = window.open("", "_blank");
     const name = await software(host);
+    if (NO_WEB.includes(name)) {
+      // This software has no page for this. Copy the address for the search of the app.
+      if (tab) tab.close();
+      const hint = replyForm.querySelector(".post-reply-hint");
+      const object = replyForm.dataset.object;
+      const done = () => { hint.textContent = replyForm.dataset.copied + " " + object; };
+      if (navigator.clipboard) navigator.clipboard.writeText(object).then(done, done); else done();
+      return;
+    }
     const uri = encodeURIComponent(replyForm.dataset.object);
     const url = "https://" + host + (MISSKEY.includes(name) ? "/authorize-follow?acct=" + uri
       : PLEROMA.includes(name) ? "/ostatus_subscribe?acct=" + uri

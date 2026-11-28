@@ -26,6 +26,7 @@ const WORDS = {
     instanceLabel: 'The address of your fediverse instance',
     open: 'Reply',
     replyHint: 'Your instance opens this post. Reply, like or boost: your comment shows here.',
+    copied: 'Your instance cannot open the post from a link. Paste this address into the search of your app (it is copied):',
     follow: 'To get new posts, follow',
     email: 'Or write to me:',
     mentioned: 'Mentioned this post',
@@ -48,6 +49,7 @@ const WORDS = {
     instanceLabel: 'Adres twojej instancji fediwersum',
     open: 'Odpisz',
     replyHint: 'Twoja instancja otworzy ten wpis. Odpowiedz, polub lub podbij: komentarz pojawi się tutaj.',
+    copied: 'Twoja instancja nie otwiera wpisów z linku. Wklej ten adres w wyszukiwarkę swojej aplikacji (jest już skopiowany):',
     follow: 'Nowe wpisy dostaniesz, obserwując',
     email: 'Albo napisz do mnie:',
     mentioned: 'Wspomniał(a) o tym wpisie',
@@ -403,7 +405,7 @@ function renderFooter(p, { fediverse = false } = {}) {
   const subject = encodeURIComponent(p.title);
   const email = `<a href="mailto:${EMAIL}?subject=${subject}">${EMAIL}</a>`;
   // The form opens the object of the post on the instance of the reader (see src/app.js).
-  const reply = fediverse ? `<form class="post-reply" data-object="${escape(`${AP.objects}${p.slug}.json`)}">
+  const reply = fediverse ? `<form class="post-reply" data-object="${escape(`${AP.objects}${p.slug}.json`)}" data-copied="${escape(w.copied)}">
                 <label for="post-reply-instance">${escape(w.reply)}</label>
                 <div class="post-reply-row">
                   <input id="post-reply-instance" name="instance" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="${escape(w.instance)}" aria-label="${escape(w.instanceLabel)}">
