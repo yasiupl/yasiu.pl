@@ -430,8 +430,7 @@ function renderFooter(p, { fediverse = false } = {}) {
                 <div class="post-reply-row">
                   <input id="post-reply-instance" name="instance" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="${escape(w.instance)}" aria-label="${escape(w.instanceLabel)}">
                   <button class="post-reply-open" type="submit">${escape(w.open)}</button>
-                  <span class="post-reply-or">${escape(w.or)}</span>
-                  ${mail}
+                  <span class="post-reply-alt"><span class="post-reply-or">${escape(w.or)}</span> ${mail}</span>
                 </div>
                 <p class="post-reply-hint">${escape(w.replyHint)} ${escape(w.follow)} <code>@blog@yasiu.pl</code>.</p>
               </form>` : `<div class="post-reply">

@@ -370,6 +370,7 @@ a.post-meta-likes:hover { color: #e0a100 !important; background: color-mix(in sr
 .post-reply-open:hover { border-color: #e04500; background: #e04500; }
 .post-reply-mail { border: 1px solid var(--text-orange); color: var(--text-orange) !important; }
 .post-reply-mail:hover { background: color-mix(in srgb, var(--text-orange) 12%, transparent); }
+.post-reply-alt { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .post-reply-or { color: var(--ink-muted); font-size: 0.9rem; }
 .post-reply-hint { font-size: 0.85rem; color: var(--ink-muted); }
 .post-comment-more { white-space: nowrap; }
