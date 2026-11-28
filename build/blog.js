@@ -352,13 +352,30 @@ function card(p) {
                 <time class="eyebrow dt-published" datetime="${escape(p.date)}">${escape(p.displayDate)}</time>
                 <span class="card-title p-name">${escape(p.title)}</span>
                 <p class="p-summary">${escape(p.summary)}</p>
+                ${cardMeta(p)}
               </div>
             </a>
           </div>`;
 }
 
+// The bar at the bottom of a post card: the same icons and numbers as under the post (see
+// renderMeta), but not links, because the card is a link. src/app.js writes the numbers from
+// /api/stats and /api/views. An item with no number stays hidden.
+const META_KINDS = ['replies', 'boosts', 'likes', 'views'];
+function cardMeta(p) {
+  const items = META_KINDS.map((kind) => `<span class="post-meta-item post-meta-${kind}" hidden>${icon(kind)}<span class="post-meta-count"></span></span>`);
+  return `<span class="post-card-meta" data-slug="${escape(p.slug)}" data-views-path="${escape(p.url)}">${items.join('')}</span>`;
+}
+
+// The words for the numbers of the post cards, in each language, for the title of each item
+// (for example "3 komentarze"). One JSON block for all cards of the page.
+function metaWords() {
+  const list = Object.fromEntries(Object.entries(WORDS).map(([lang, w]) => [lang, Object.fromEntries(META_KINDS.map((k) => [k, w[k]]))]));
+  return `<script type="application/json" id="post-meta-words">${JSON.stringify(list).replace(/</g, '\\u003c')}</script>`;
+}
+
 function renderCards(posts) {
-  return posts.map(card).join('\n          ');
+  return posts.map(card).join('\n          ') + '\n          ' + metaWords();
 }
 
 // The small author card at the top of a post, for readers who come from a link. It is the

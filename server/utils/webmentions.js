@@ -141,6 +141,43 @@ async function normalize(m) {
   return item;
 }
 
+// The numbers of webmentions of many pages, for the post cards (server/api/stats.get.js).
+// webmention.io answers only a limited number of targets in one request: the backend asks for
+// BATCH pages at a time. It keeps the answer for STATS_TTL; if webmention.io does not answer, it
+// uses the last good answer.
+const BATCH = 10;
+const STATS_TTL = 5 * 60 * 1000;
+let stats = null;
+
+// { target: [{ kind, url }] } for each target that has webmentions.
+export async function webmentionCounts(targets) {
+  const key = targets.join(' ');
+  if (stats && stats.key === key && Date.now() < stats.until) return stats.value;
+  try {
+    const value = {};
+    const batches = [];
+    for (let i = 0; i < targets.length; i += BATCH) batches.push(targets.slice(i, i + BATCH));
+    const answers = await Promise.all(batches.map(async (batch) => {
+      const query = batch.flatMap((t) => [t, t.replace(/\/$/, '')]).map((t) => `&target[]=${encodeURIComponent(t)}`).join('');
+      const response = await fetch(`${API}?per-page=1000${query}`, { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error(`webmention.io: ${response.status}`);
+      return (await response.json()).children || [];
+    }));
+    for (const list of answers) {
+      for (const m of list) {
+        const kind = KINDS[m['wm-property']];
+        const target = String(m['wm-target'] || '').replace(/\/?$/, '/');
+        if (kind) (value[target] ||= []).push({ kind, url: web(m.url) || web(m['wm-source']) });
+      }
+    }
+    stats = { key, value, until: Date.now() + STATS_TTL };
+    return value;
+  } catch (error) {
+    if (stats && stats.key === key) return stats.value;
+    throw error;
+  }
+}
+
 // The webmentions of the page at the address "target": [{ kind, url, published, author, name, text,
 // preview }]. "kind" is like, boost, reply or mention. Throws an error only if webmention.io does
 // not answer and the backend has no earlier list.

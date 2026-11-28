@@ -33,6 +33,7 @@ The live cards of the home page get their data from the API routes in `server/ap
 - `/api/location`: the area where I am ("Last seen..."). See "Location".
 - `/api/views`: the number of views of each blog post, from Plausible (see "Post footer").
 - `/api/comments?slug=<slug>`: the comments of a blog post: the replies, likes and boosts from the fediverse (see "Fediverse") and the webmentions (see "Post footer").
+- `/api/stats`: the number of comments, likes and boosts of each blog post, for the post cards (see "Post cards").
 
 The site calls the backend at the address in `API_BASE` (see `webpack.config.js`). On Vercel and Netlify, the address is `https://api.yasiu.pl`. A local build uses the same origin.
 
@@ -220,6 +221,14 @@ image: header.jpg
   - `edited`: the author wrote the post. An AI edited it or added parts (for example the "More" section with sources).
     The post page does not show a note. The field only records the fact in the source file.
   - Do not set the field for a post that the author wrote without an AI.
+
+### Post cards
+
+The cards of the posts on `/blog/` and on the home page show a bar at the bottom: the same icons and numbers as the bar under a post (see "Post footer"), but not as links, because the card is a link (`cardMeta` in `build/blog.js`).
+`src/app.js` gets the numbers of all posts in two requests: `/api/stats` (comments, likes, boosts) and `/api/views`. An item without a number, or with 0, stays hidden. A card with no numbers has no bar.
+The words for the `title` of each item (for example "3 komentarze") are in one JSON block of the page (`#post-meta-words`).
+
+`/api/stats` counts the same items as `/api/comments`: the fediverse and the webmentions together. A reply from both sources counts one time. The route gets the webmentions of all posts that `blog:sync` knows. webmention.io answers only a limited number of addresses in one request, so the route sends one request for each 10 posts. It keeps the answer for 5 minutes (`webmentionCounts` in `server/utils/webmentions.js`).
 
 ### Post footer
 

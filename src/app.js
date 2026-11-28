@@ -92,17 +92,45 @@ function getAgoString(timestampSeconds) {
 // and the views, each with an icon. The number shows next to the icon when it is more than 0
 // (a short form, for example 1,2 tys.). The full text is in aria-label and title, with a word that
 // agrees with the number (for example 1 komentarz, 2 komentarze, 5 komentarzy).
-const postMeta = document.querySelector(".post-meta");
-function showCount(selector, count, kind) {
-  const item = postMeta && postMeta.querySelector(selector);
+// Writes a number into an item of a bar. "words" are the plural forms of the word.
+function setCount(item, count, lang, words) {
   if (!item || !count) return;
-  const lang = postMeta.closest("[lang]").lang;
-  const form = new Intl.PluralRules(lang).select(count);
-  const word = postMeta.dataset[kind + form.charAt(0).toUpperCase() + form.slice(1)] || postMeta.dataset[kind + "Other"];
+  const word = words[new Intl.PluralRules(lang).select(count)] || words.other || "";
   item.querySelector(".post-meta-count").textContent = count.toLocaleString(lang, { notation: "compact", maximumFractionDigits: 1 });
-  item.title = count.toLocaleString(lang) + " " + word;
+  item.title = (count.toLocaleString(lang) + " " + word).trim();
   item.setAttribute("aria-label", item.title);
   item.hidden = false;
+}
+
+const postMeta = document.querySelector(".post-meta");
+function showCount(selector, count, kind) {
+  if (!postMeta) return;
+  const words = {};
+  for (const form of ["zero", "one", "two", "few", "many", "other"]) {
+    const word = postMeta.dataset[kind + form.charAt(0).toUpperCase() + form.slice(1)];
+    if (word) words[form] = word;
+  }
+  setCount(postMeta.querySelector(selector), count, postMeta.closest("[lang]").lang, words);
+}
+
+// The bars of the post cards on /blog/ and on the home page (see cardMeta in build/blog.js).
+// The numbers of all posts come in one answer of /api/stats and of /api/views. The words are
+// in one JSON block of the page (#post-meta-words).
+const cardMetas = document.querySelectorAll(".post-card-meta[data-slug]");
+if (cardMetas.length) {
+  let words = {};
+  try { words = JSON.parse(document.getElementById("post-meta-words").textContent); } catch {}
+  const show = (meta, kind, count) => {
+    const lang = meta.closest("[lang]").lang;
+    setCount(meta.querySelector(".post-meta-" + kind), count, lang, ((words[lang] || words.en || {})[kind]) || {});
+  };
+  const get = (path) => fetch(API_BASE + path, { headers: { "Accept": "application/json" }, cache: "no-store" })
+    .then(response => response.ok ? response.json() : Promise.reject(response.status));
+  get("/api/stats").then(stats => cardMetas.forEach(meta => {
+    const s = stats[meta.dataset.slug];
+    if (s) for (const kind of ["replies", "boosts", "likes"]) show(meta, kind, s[kind]);
+  })).catch(() => {});
+  get("/api/views").then(views => cardMetas.forEach(meta => show(meta, "views", views[meta.dataset.viewsPath]))).catch(() => {});
 }
 
 // The number of views (see server/api/views.get.js).

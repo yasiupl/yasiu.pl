@@ -93,7 +93,9 @@ function backendConfig() {
       '/api/views': { cors: true, cache: { maxAge: 600, swr: true, staleMaxAge: 3600 } },
       // No cache: a new comment must show at the next load of the page. The route reads the
       // database, and keeps the answers of webmention.io itself (server/utils/webmentions.js).
-      '/api/comments': { cors: true }
+      '/api/comments': { cors: true },
+      // The numbers for the post cards. The route keeps the answers of webmention.io itself.
+      '/api/stats': { cors: true }
     },
     // The actor @blog@yasiu.pl (see README.md, "Fediverse"): blog:sync finds new and changed posts in
     // the outbox of the site, blog:deliver sends the delivery queue.

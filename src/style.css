@@ -300,8 +300,13 @@ header.hero { background-color: var(--header-band); }
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 16px; }
 .section-heading h2 { margin: 0; font-size: 2rem; font-weight: 300; color: var(--ink-strong); }
 .section-subtitle { margin: -8px 0 16px; max-width: 70ch; color: var(--ink-muted); }
-.post-card { height: 100%; }
-.post-card .card-content { display: flex; flex-direction: column; gap: 4px; }
+.post-card { display: flex; flex-direction: column; height: 100%; }
+.post-card .card-content { display: flex; flex: 1; flex-direction: column; gap: 4px; }
+/* The bar at the bottom of a post card (src/app.js): icons and numbers, the views on the right */
+.post-card-meta { display: flex; align-items: center; gap: 16px; margin-top: auto; padding-top: 12px; }
+.post-card-meta:not(:has(> :not([hidden]))) { display: none; }
+.post-card-meta .post-meta-item { min-width: 0; padding: 0; gap: 4px; font-size: 0.85rem; }
+.post-card-meta .post-meta-item svg { width: 16px; height: 16px; }
 .post-card .card-title { margin: 0; font-size: 20px; line-height: 28px; }
 .post-card p { margin: 4px 0 0; color: var(--ink-muted); }
 .post-body .post-video { position: relative; aspect-ratio: 16 / 9; background: #000; }
