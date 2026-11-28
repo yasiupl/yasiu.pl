@@ -32,11 +32,15 @@ The live cards of the home page get their data from the API routes in `server/ap
 - `/api/lastfm`: the last track on Last.fm ("I'm listening to...").
 - `/api/location`: the area where I am ("Last seen..."). See "Location".
 - `/api/views`: the number of views of each blog post, from Plausible (see "Post footer").
-- `/api/comments?slug=<slug>`: the replies, likes and boosts of a blog post from the fediverse (see "Fediverse").
+- `/api/comments?slug=<slug>`: the comments of a blog post: the replies, likes and boosts from the fediverse (see "Fediverse") and the webmentions (see "Post footer").
 
 The site calls the backend at the address in `API_BASE` (see `webpack.config.js`). On Vercel and Netlify, the address is `https://api.yasiu.pl`. A local build uses the same origin.
 
-The backend keeps each answer in memory: 60 seconds for `/api/lastfm` and `/api/comments`, 5 minutes for `/api/location` and 10 minutes for `/api/views`. If the source of an answer fails, the route sends the last good answer. The route rules in the backend part of `nitro.config.mjs` set the times and the CORS headers.
+The backend keeps each answer in memory: 60 seconds for `/api/lastfm`, 5 minutes for `/api/location` and 10 minutes for `/api/views`. If the source of an answer fails, the route sends the last good answer. The route rules in the backend part of `nitro.config.mjs` set the times and the CORS headers.
+
+`/api/comments` has no cache in the route rules, because a new comment must show at the next load of the page. The route reads the database for each request. It keeps in memory only the answers of webmention.io (60 seconds) and the link previews (one day), see `server/utils/webmentions.js`.
+
+The service worker of the site does not keep the answers of the API routes (`NetworkOnly` in `webpack.config.js`). Do not add a cache for them: the page then shows old data until a later load.
 
 The API routes read these environment variables. For each variable, a route also reads the file in `<variable>_FILE`. On blade12, the secrets are files from sops (see [`infra/api/README.md`](infra/api/README.md)).
 
@@ -221,20 +225,27 @@ image: header.jpg
 
 Above the post text, the page shows the author card: the photo, the name, the tagline (in the language of the post) and the current job, with a link to the home page. It is for readers who come to a post from a link. The data comes from `src/cv.md` and `src/timeline.md`, like the profile card (`authorData` in `build/profile.js`).
 
-Under each post, the page shows a footer (`renderFooter` in `build/blog.js`):
+Under the post text, the page shows a bar with the data of the post, in one line (`renderMeta` in `build/blog.js`): the number of views, comments, likes and boosts, the date of the last edit (`updated`) and the AI note (`ai`).
+`src/app.js` writes the numbers. An item without a number, or with 0, stays hidden. The word agrees with the number (the forms of `Intl.PluralRules`, in the `data-` attributes of `.post-meta`).
 
-- The number of views. The element `.post-views` has the path of the post in `data-views-path` and stays hidden until a script writes the number into `.post-views-count`.
-  `src/app.js` gets the numbers from the backend (`/api/views`, see "API routes"). Without an answer, or with 0 views, the number stays hidden.
-- Comments. The card `.post-comments` shows the comments from two sources. `src/app.js` gets the data and writes it into the card:
-  - The fediverse: the replies, likes and boosts that the actor of the blog receives (see "Fediverse"). The card has the slug of the post in `data-comments-slug`. The script gets the data from `/api/comments`.
-  - Webmentions: the replies, mentions, likes and reposts that webmention.io receives for the address of the post (see "Webmentions and link previews"). The card has the address of the post in `data-webmention-target`. The script gets the data from the API of webmention.io (`/api/mentions.jf2`), in the browser of the reader.
+- The views come from the backend (`/api/views`, see "API routes").
+- The comments, likes and boosts come from the backend (`/api/comments`). The number of likes and the number of boosts are the sums of the two sources of comments.
 
-  The card shows one number of likes and one number of boosts: the sum of the two sources.
-  The card shows the replies of the two sources in one list, by date. A reply that comes from the two sources shows one time (the script compares the addresses of the replies).
-  The script shows only the text of a webmention, not its HTML. It cuts a long text and adds a link to the full text.
-  If the post has no replies, the card shows "be the first". If no source answers, the card shows only how to comment.
-  The card always shows how to comment: the steps for a fediverse app (with a button that copies the address of the post), a form that sends a webmention to webmention.io, and a link for email (the subject is the post title).
-  Without the public key of the actor (see "The key of the actor"), the card has no `data-comments-slug` and no steps for the fediverse. The webmentions, the form and the link for email stay.
+Under the bar, the page shows a footer (`renderFooter` in `build/blog.js`):
+
+- Comments. The card `.post-comments` has the slug of the post in `data-comments-slug`. `src/app.js` gets the comments from `/api/comments` and writes them into the card. The backend gets the comments from two sources:
+  - The fediverse: the replies, likes and boosts that the actor of the blog receives (see "Fediverse").
+  - Webmentions: the replies, mentions, likes and reposts that webmention.io receives for the address of the post (see "Webmentions and link previews").
+
+  The card shows the replies of the two sources in one list, by date. A reply that comes from the two sources shows one time (the backend compares the addresses of the replies).
+  The card shows only the text of a webmention, not its HTML. It cuts a long text and adds a link to the full text.
+  Many websites have no microformats (for example Blogger and Google Sites). For these websites, webmention.io gives no author and no text. The backend then reads the page of the mention and uses its OpenGraph data: the title, the description, the site name and the image (`server/utils/webmentions.js`). The card shows this data as a link preview. The name of the author is the site name or the domain.
+  If the post has no replies, the card shows "be the first". If the backend does not answer, the card shows only how to comment.
+- How to comment, in the same card:
+  - The form "Reply from your instance". The reader writes the address of their instance (a domain, or a handle like `@name@example.social`). The script opens the object of the post on that instance, in a new tab. The page for this depends on the software of the instance (from its NodeInfo): `/authorize_interaction` for Mastodon and most other servers, `/authorize-follow` for Misskey and its forks, `/ostatus_subscribe` for Pleroma and Akkoma. If the instance does not answer, the script uses the page of Mastodon. The browser keeps the address for the next time.
+  - A line with the actor of the blog (to follow it) and a link for email (the subject is the post title).
+
+  Without the public key of the actor (see "The key of the actor"), the card has no form and no actor. The webmentions and the link for email stay.
 - Support: a link to Patreon.
 
 The texts of the footer are in English and in Polish (`WORDS` in `build/blog.js`). The footer is not in the Atom feed.
@@ -391,7 +402,7 @@ The site receives webmentions at webmention.io (see the `rel="webmention"` links
 The account on webmention.io has the name `yasiu.pl`. The endpoint `https://webmention.io/yasiu.pl/webmention` must use this name.
 To sign in to webmention.io, use the address `yasiu.pl`. The sign-in uses the `rel="me"` links on the home page.
 
-The footer of each post shows the webmentions of the post and has a form that sends a webmention (see "Post footer").
+The footer of each post shows the webmentions of the post (see "Post footer"). Other websites send their webmentions to the endpoint themselves.
 
 webmention.io receives the reactions from the fediverse and from Bluesky only through Bridgy (https://brid.gy).
 Bridgy reads the replies, likes and boosts of a connected account and sends them as webmentions, if the reacted post has a link to a page of this site.

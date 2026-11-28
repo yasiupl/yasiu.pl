@@ -91,8 +91,9 @@ function backendConfig() {
       '/api/lastfm': { cors: true, cache: { maxAge: 60, swr: true, staleMaxAge: 300 } },
       '/api/location': { cors: true, cache: { maxAge: 300, swr: true, staleMaxAge: 900 } },
       '/api/views': { cors: true, cache: { maxAge: 600, swr: true, staleMaxAge: 3600 } },
-      // The replies and reactions of a post change often, so the answer is kept only for one minute.
-      '/api/comments': { cors: true, cache: { maxAge: 60, swr: true, staleMaxAge: 600 } }
+      // No cache: a new comment must show at the next load of the page. The route reads the
+      // database, and keeps the answers of webmention.io itself (server/utils/webmentions.js).
+      '/api/comments': { cors: true }
     },
     // The actor @blog@yasiu.pl (see README.md, "Fediverse"): blog:sync finds new and changed posts in
     // the outbox of the site, blog:deliver sends the delivery queue.
