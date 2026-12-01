@@ -26,7 +26,7 @@ Cards appear in the same order as in this file. Text outside the lists is ignore
 
 ## 💡 Iławski Instytut Idei
 - url: https://instytut.ilawa.pl
-- image: instytut.svg
+- image: instytut.png
 
 ## 🛰️ PSPA
 - url: https://pspa.pl
