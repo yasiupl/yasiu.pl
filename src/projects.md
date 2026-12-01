@@ -24,10 +24,9 @@ Cards appear in the same order as in this file. Text outside the lists is ignore
 - url: https://stardust.simle.pl
 - image: stardust.png
 
-## 💡 Hackerspace Pomorze
-- url: https://hsp.sh
-- label: pomorze.hackerspace.pl
-- image: hspomorze.png
+## 💡 Iławski Instytut Idei
+- url: https://instytut.ilawa.pl
+- image: instytut.svg
 
 ## 🛰️ PSPA
 - url: https://pspa.pl
